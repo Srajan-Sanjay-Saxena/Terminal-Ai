@@ -1,9 +1,11 @@
+mod chat;
 mod cli;
 mod ui;
 mod welcome;
 
 use anyhow::Result;
 use clap::Parser;
+use ratatui::DefaultTerminal;
 
 use cli::Cli;
 use welcome::Outcome;
@@ -11,19 +13,17 @@ use welcome::Outcome;
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    if !cli.no_welcome {
-        // ratatui::init() enters the alternate screen and installs a panic hook
-        // that restores the terminal.
-        let mut terminal = ratatui::init();
-        let outcome = welcome::run(&mut terminal);
-        ratatui::restore();
+    // ratatui::init() enters the alternate screen and installs a panic hook
+    // that restores the terminal.
+    let mut terminal = ratatui::init();
+    let result = run(&mut terminal, &cli);
+    ratatui::restore();
+    result
+}
 
-        if matches!(outcome?, Outcome::Quit) {
-            return Ok(());
-        }
+fn run(terminal: &mut DefaultTerminal, cli: &Cli) -> Result<()> {
+    if !cli.no_welcome && matches!(welcome::run(terminal)?, Outcome::Quit) {
+        return Ok(());
     }
-
-    // TODO: start the chat session UI here.
-    println!("Starting Terminal-AI session…");
-    Ok(())
+    chat::run(terminal)
 }
