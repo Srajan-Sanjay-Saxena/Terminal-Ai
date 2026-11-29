@@ -1,61 +1,86 @@
 mod item;
 
-pub use item::MenuItem;
+pub use item::{Action, MenuItem};
 
 /// The full command tree shown after typing `/`.
 fn build_tree() -> Vec<MenuItem> {
+    use item::Action::*;
     vec![
-        MenuItem::new(
+        MenuItem::group(
             "Settings",
             "Configure Terminal-AI",
             vec![
-                MenuItem::new("Theme", "Change colors", vec![]),
-                MenuItem::new("Permissions", "Control what the agent may do", vec![]),
-                MenuItem::new("API keys", "Manage provider keys", vec![]),
+                MenuItem::leaf("Theme", "Change colors", NotImplemented),
+                MenuItem::leaf(
+                    "Permissions",
+                    "Control what the agent may do",
+                    NotImplemented,
+                ),
+                MenuItem::leaf("API keys", "Manage provider keys", NotImplemented),
             ],
         ),
-        MenuItem::new(
+        MenuItem::group(
             "Models",
             "Choose the AI model",
             vec![
-                MenuItem::new(
+                MenuItem::group(
                     "Claude",
                     "Anthropic",
                     vec![
-                        MenuItem::new("Opus", "Most capable", vec![]),
-                        MenuItem::new("Sonnet", "Balanced", vec![]),
-                        MenuItem::new("Haiku", "Fastest", vec![]),
+                        MenuItem::leaf("Opus", "Most capable", SetModel("Claude › Opus")),
+                        MenuItem::leaf("Sonnet", "Balanced", SetModel("Claude › Sonnet")),
+                        MenuItem::leaf("Haiku", "Fastest", SetModel("Claude › Haiku")),
                     ],
                 ),
-                MenuItem::new(
+                MenuItem::group(
                     "Codex",
                     "OpenAI",
                     vec![
-                        MenuItem::new("GPT-5 Codex", "Best for coding", vec![]),
-                        MenuItem::new("GPT-5 Codex Mini", "Faster, cheaper", vec![]),
+                        MenuItem::leaf(
+                            "GPT-5 Codex",
+                            "Best for coding",
+                            SetModel("Codex › GPT-5 Codex"),
+                        ),
+                        MenuItem::leaf(
+                            "GPT-5 Codex Mini",
+                            "Faster, cheaper",
+                            SetModel("Codex › GPT-5 Codex Mini"),
+                        ),
                     ],
                 ),
-                MenuItem::new(
+                MenuItem::group(
                     "Gemini",
                     "Google",
                     vec![
-                        MenuItem::new("2.5 Pro", "Most capable", vec![]),
-                        MenuItem::new("2.5 Flash", "Balanced", vec![]),
-                        MenuItem::new("2.5 Flash-Lite", "Fastest", vec![]),
+                        MenuItem::leaf("2.5 Pro", "Most capable", SetModel("Gemini › 2.5 Pro")),
+                        MenuItem::leaf("2.5 Flash", "Balanced", SetModel("Gemini › 2.5 Flash")),
+                        MenuItem::leaf(
+                            "2.5 Flash-Lite",
+                            "Fastest",
+                            SetModel("Gemini › 2.5 Flash-Lite"),
+                        ),
                     ],
                 ),
             ],
         ),
-        MenuItem::new(
+        MenuItem::group(
             "Chats",
             "Manage conversations",
             vec![
-                MenuItem::new("New chat", "Start a fresh conversation", vec![]),
-                MenuItem::new("Resume chat", "Continue a previous conversation", vec![]),
-                MenuItem::new("Clear chat", "Clear the current conversation", vec![]),
+                MenuItem::leaf("New chat", "Start a fresh conversation", NotImplemented),
+                MenuItem::leaf(
+                    "Resume chat",
+                    "Continue a previous conversation",
+                    NotImplemented,
+                ),
+                MenuItem::leaf(
+                    "Clear chat",
+                    "Clear the current conversation",
+                    NotImplemented,
+                ),
             ],
         ),
-        MenuItem::new("Help", "Show all commands and keys", vec![]),
+        MenuItem::leaf("Help", "Show all commands and keys", ShowHelp),
     ]
 }
 
@@ -130,20 +155,16 @@ impl Menu {
         }
     }
 
-    /// Drill into the selected group, or return the full path if it is a leaf.
-    pub fn activate(&mut self, filter: &str) -> Option<Vec<&'static str>> {
-        let (label, has_children) = {
+    /// Open the selected item. A group returns `None` (menu stays open on its
+    /// children); a leaf returns its `Action` to run.
+    pub fn activate(&mut self, filter: &str) -> Option<Action> {
+        let (label, action) = {
             let item = *self.filter_items_at_path(filter).get(self.selected)?;
-            (item.label, item.has_children())
+            (item.label, item.action.clone())
         };
         self.path.push(label);
         self.selected = 0;
-        if has_children {
-            None
-        } else {
-            let chosen = std::mem::take(&mut self.path);
-            Some(chosen)
-        }
+        action
     }
 
     /// Go up one level. Returns false if already at the top.

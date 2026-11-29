@@ -8,7 +8,7 @@ use ratatui::{
 };
 
 use crate::welcome::KEYS_HELP;
-use menu::Menu;
+use menu::{Action, Menu};
 
 enum Sender {
     User,
@@ -60,8 +60,8 @@ impl App {
             (true, KeyCode::Up) => self.menu.move_selection(-1, &filter),
             (true, KeyCode::Down) => self.menu.move_selection(1, &filter),
             (true, KeyCode::Enter | KeyCode::Tab | KeyCode::Right) => {
-                if let Some(path) = self.menu.activate(&filter) {
-                    self.choose(path);
+                if let Some(action) = self.menu.activate(&filter) {
+                    self.finalize_menu_selection(action);
                 }
             }
             (true, KeyCode::Left) => {
@@ -99,18 +99,18 @@ impl App {
         }
     }
 
-    /// A leaf option was selected.
-    fn choose(&mut self, path: Vec<&'static str>) {
-        let text = if path == ["Help"] {
-            format!(
+    /// Run the command for the menu option the user selected.
+    fn finalize_menu_selection(&mut self, action: Action) {
+        let text = match action {
+            Action::ShowHelp => format!(
                 "Commands (type / to open)\n{}\n{KEYS_HELP}",
                 self.menu.commands_overview()
-            )
-        } else {
-            if path.first() == Some(&"Models") && path.len() > 1 {
-                self.model = Some(path[1..].join(" › "));
+            ),
+            Action::SetModel(model) => {
+                self.model = Some(model.to_string());
+                format!("✔ Model set to {model}")
             }
-            format!("✔ {}", path.join(" › "))
+            Action::NotImplemented => "Not implemented yet.".to_string(),
         };
         self.messages.push(Message {
             sender: Sender::System,
