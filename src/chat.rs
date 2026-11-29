@@ -7,6 +7,7 @@ use ratatui::{
     crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
 };
 
+use crate::welcome::KEYS_HELP;
 use menu::Menu;
 
 enum Sender {
@@ -39,11 +40,6 @@ impl App {
         }
     }
 
-    /// The menu is open whenever the input starts with `/`.
-    fn menu_open(&self) -> bool {
-        self.input.starts_with('/')
-    }
-
     /// Text typed after the `/`, used to filter the top-level menu.
     fn filter(&self) -> String {
         self.input.strip_prefix('/').unwrap_or("").to_string()
@@ -57,20 +53,42 @@ impl App {
             self.should_quit = true;
             return;
         }
-        if self.menu_open() {
-            self.on_menu_key(key.code);
-        } else {
-            self.on_input_key(key.code);
-        }
-    }
+        let filter = self.filter();
+        // The slash menu is open whenever the input starts with `/`.
+        match (self.input.starts_with('/'), key.code) {
+            // Slash menu open (input starts with `/`)
+            (true, KeyCode::Up) => self.menu.move_selection(-1, &filter),
+            (true, KeyCode::Down) => self.menu.move_selection(1, &filter),
+            (true, KeyCode::Enter | KeyCode::Tab | KeyCode::Right) => {
+                if let Some(path) = self.menu.activate(&filter) {
+                    self.choose(path);
+                }
+            }
+            (true, KeyCode::Left) => {
+                self.menu.back();
+            }
+            (true, KeyCode::Esc) => {
+                if !self.menu.back() {
+                    self.input.clear();
+                }
+            }
+            (true, KeyCode::Backspace) => {
+                if !self.menu.back() {
+                    self.input.pop();
+                    self.menu.selected = 0;
+                }
+            }
+            (true, KeyCode::Char(c)) if !self.menu.is_drilled() => {
+                self.input.push(c);
+                self.menu.selected = 0;
+            }
 
-    fn on_input_key(&mut self, code: KeyCode) {
-        match code {
-            KeyCode::Char(c) => self.input.push(c),
-            KeyCode::Backspace => {
+            // Plain text input
+            (false, KeyCode::Char(c)) => self.input.push(c),
+            (false, KeyCode::Backspace) => {
                 self.input.pop();
             }
-            KeyCode::Enter if !self.input.trim().is_empty() => {
+            (false, KeyCode::Enter) if !self.input.trim().is_empty() => {
                 let text = std::mem::take(&mut self.input);
                 self.messages.push(Message {
                     sender: Sender::User,
@@ -81,46 +99,22 @@ impl App {
         }
     }
 
-    fn on_menu_key(&mut self, code: KeyCode) {
-        let filter = self.filter();
-        match code {
-            KeyCode::Up => self.menu.move_selection(-1, &filter),
-            KeyCode::Down => self.menu.move_selection(1, &filter),
-            KeyCode::Enter | KeyCode::Tab | KeyCode::Right => {
-                if let Some(path) = self.menu.activate(&filter) {
-                    self.choose(path);
-                }
-            }
-            KeyCode::Left => {
-                self.menu.back();
-            }
-            KeyCode::Esc => {
-                if !self.menu.back() {
-                    self.input.clear();
-                }
-            }
-            KeyCode::Backspace => {
-                if !self.menu.back() {
-                    self.input.pop();
-                    self.menu.selected = 0;
-                }
-            }
-            KeyCode::Char(c) if !self.menu.is_drilled() => {
-                self.input.push(c);
-                self.menu.selected = 0;
-            }
-            _ => {}
-        }
-    }
-
     /// A leaf option was selected.
     fn choose(&mut self, path: Vec<&'static str>) {
-        if path.first() == Some(&"Models") && path.len() > 1 {
-            self.model = Some(path[1..].join(" › "));
-        }
+        let text = if path == ["Help"] {
+            format!(
+                "Commands (type / to open)\n{}\n{KEYS_HELP}",
+                self.menu.commands_overview()
+            )
+        } else {
+            if path.first() == Some(&"Models") && path.len() > 1 {
+                self.model = Some(path[1..].join(" › "));
+            }
+            format!("✔ {}", path.join(" › "))
+        };
         self.messages.push(Message {
             sender: Sender::System,
-            text: format!("✔ {}", path.join(" › ")),
+            text,
         });
         self.input.clear();
         self.menu.reset();

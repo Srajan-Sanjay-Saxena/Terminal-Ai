@@ -13,13 +13,15 @@ const ACCENT: Color = Color::Rgb(120, 140, 255);
 const PROMPT: &str = "› ";
 
 pub fn draw(frame: &mut Frame, app: &App) {
+    // The slash menu is open whenever the input starts with `/`.
+    let menu_open = app.input.starts_with('/');
     let filter = app.filter();
-    let menu_items = if app.menu_open() {
-        app.menu.items(&filter)
+    let menu_items = if menu_open {
+        app.menu.filter_items_at_path(&filter)
     } else {
         vec![]
     };
-    let menu_height = if app.menu_open() {
+    let menu_height = if menu_open {
         menu_items.len().clamp(1, MAX_MENU_ROWS) as u16 + 2
     } else {
         0
@@ -40,12 +42,17 @@ pub fn draw(frame: &mut Frame, app: &App) {
     } else {
         app.messages
             .iter()
-            .map(|m| match m.sender {
-                Sender::User => Line::from(vec![
+            .flat_map(|m| match m.sender {
+                Sender::User => vec![Line::from(vec![
                     Span::styled("You  ", Style::new().fg(Color::Cyan).bold()),
                     Span::raw(m.text.clone()),
-                ]),
-                Sender::System => Line::from(m.text.clone()).fg(Color::Green),
+                ])],
+                // System messages may span several lines (e.g. /help).
+                Sender::System => m
+                    .text
+                    .lines()
+                    .map(|l| Line::from(l.to_string()).fg(Color::Green))
+                    .collect(),
             })
             .collect()
     };
@@ -58,7 +65,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     );
 
     // Slash menu
-    if app.menu_open() {
+    if menu_open {
         let rows: Vec<ListItem> = if menu_items.is_empty() {
             vec![ListItem::new("No matching commands").style(dim)]
         } else {
@@ -81,7 +88,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 Block::bordered()
                     .border_type(BorderType::Rounded)
                     .border_style(Style::new().fg(ACCENT))
-                    .title(format!(" {} ", app.menu.breadcrumb())),
+                    .title(format!(" {} ", app.menu.get_menu_title())),
             )
             .highlight_style(
                 Style::new()
@@ -115,7 +122,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
 
     // Status bar
     let model = app.model.as_deref().unwrap_or("none");
-    let hint = if app.menu_open() {
+    let hint = if menu_open {
         " ↑↓ move · Enter/→ select · ←/Esc back · Ctrl+C quit"
     } else {
         " / commands · Enter send · Ctrl+C quit"

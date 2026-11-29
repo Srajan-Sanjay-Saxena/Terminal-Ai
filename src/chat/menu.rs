@@ -1,86 +1,61 @@
-//! Slash-command menu: a small tree of options you can drill into.
+mod item;
 
-pub struct MenuItem {
-    pub label: &'static str,
-    pub description: &'static str,
-    pub children: Vec<MenuItem>,
-}
-
-impl MenuItem {
-    pub fn has_children(&self) -> bool {
-        !self.children.is_empty()
-    }
-}
-
-fn leaf(label: &'static str, description: &'static str) -> MenuItem {
-    MenuItem {
-        label,
-        description,
-        children: vec![],
-    }
-}
-
-fn group(label: &'static str, description: &'static str, children: Vec<MenuItem>) -> MenuItem {
-    MenuItem {
-        label,
-        description,
-        children,
-    }
-}
+pub use item::MenuItem;
 
 /// The full command tree shown after typing `/`.
 fn build_tree() -> Vec<MenuItem> {
     vec![
-        group(
+        MenuItem::new(
             "Settings",
             "Configure Terminal-AI",
             vec![
-                leaf("Theme", "Change colors"),
-                leaf("Permissions", "Control what the agent may do"),
-                leaf("API keys", "Manage provider keys"),
+                MenuItem::new("Theme", "Change colors", vec![]),
+                MenuItem::new("Permissions", "Control what the agent may do", vec![]),
+                MenuItem::new("API keys", "Manage provider keys", vec![]),
             ],
         ),
-        group(
+        MenuItem::new(
             "Models",
             "Choose the AI model",
             vec![
-                group(
+                MenuItem::new(
                     "Claude",
                     "Anthropic",
                     vec![
-                        leaf("Opus", "Most capable"),
-                        leaf("Sonnet", "Balanced"),
-                        leaf("Haiku", "Fastest"),
+                        MenuItem::new("Opus", "Most capable", vec![]),
+                        MenuItem::new("Sonnet", "Balanced", vec![]),
+                        MenuItem::new("Haiku", "Fastest", vec![]),
                     ],
                 ),
-                group(
+                MenuItem::new(
                     "Codex",
                     "OpenAI",
                     vec![
-                        leaf("GPT-5 Codex", "Best for coding"),
-                        leaf("GPT-5 Codex Mini", "Faster, cheaper"),
+                        MenuItem::new("GPT-5 Codex", "Best for coding", vec![]),
+                        MenuItem::new("GPT-5 Codex Mini", "Faster, cheaper", vec![]),
                     ],
                 ),
-                group(
+                MenuItem::new(
                     "Gemini",
                     "Google",
                     vec![
-                        leaf("2.5 Pro", "Most capable"),
-                        leaf("2.5 Flash", "Balanced"),
-                        leaf("2.5 Flash-Lite", "Fastest"),
+                        MenuItem::new("2.5 Pro", "Most capable", vec![]),
+                        MenuItem::new("2.5 Flash", "Balanced", vec![]),
+                        MenuItem::new("2.5 Flash-Lite", "Fastest", vec![]),
                     ],
                 ),
             ],
         ),
-        group(
+        MenuItem::new(
             "Chats",
             "Manage conversations",
             vec![
-                leaf("New chat", "Start a fresh conversation"),
-                leaf("Resume chat", "Continue a previous conversation"),
-                leaf("Clear chat", "Clear the current conversation"),
+                MenuItem::new("New chat", "Start a fresh conversation", vec![]),
+                MenuItem::new("Resume chat", "Continue a previous conversation", vec![]),
+                MenuItem::new("Clear chat", "Clear the current conversation", vec![]),
             ],
         ),
+        MenuItem::new("Help", "Show all commands and keys", vec![]),
     ]
 }
 
@@ -101,12 +76,27 @@ impl Menu {
         }
     }
 
+    /// Every command in the tree, one per line, indented by depth.
+    /// Built from the tree itself so it always matches the real menu.
+    pub fn commands_overview(&self) -> String {
+        fn walk(items: &[MenuItem], depth: usize, out: &mut String) {
+            for item in items {
+                let name = format!("{}{}", "  ".repeat(depth + 1), item.label);
+                out.push_str(&format!("{name:<26}{}\n", item.description));
+                walk(&item.children, depth + 1, out);
+            }
+        }
+        let mut out = String::new();
+        walk(&self.root, 0, &mut out);
+        out
+    }
+
     pub fn is_drilled(&self) -> bool {
         !self.path.is_empty()
     }
 
     /// "Commands" at the top level, otherwise e.g. "Models › Claude".
-    pub fn breadcrumb(&self) -> String {
+    pub fn get_menu_title(&self) -> String {
         if self.path.is_empty() {
             "Commands".into()
         } else {
@@ -114,7 +104,7 @@ impl Menu {
         }
     }
 
-    fn level(&self) -> &[MenuItem] {
+    fn items_at_path(&self) -> &[MenuItem] {
         let mut items = &self.root[..];
         for label in &self.path {
             if let Some(item) = items.iter().find(|i| i.label == *label) {
@@ -125,16 +115,16 @@ impl Menu {
     }
 
     /// Items at the current level. `filter` only applies at the top level.
-    pub fn items(&self, filter: &str) -> Vec<&MenuItem> {
+    pub fn filter_items_at_path(&self, filter: &str) -> Vec<&MenuItem> {
         let filter = filter.to_lowercase();
-        self.level()
+        self.items_at_path()
             .iter()
             .filter(|i| self.is_drilled() || i.label.to_lowercase().contains(&filter))
             .collect()
     }
 
     pub fn move_selection(&mut self, delta: isize, filter: &str) {
-        let len = self.items(filter).len();
+        let len = self.filter_items_at_path(filter).len();
         if len > 0 {
             self.selected = (self.selected as isize + delta).rem_euclid(len as isize) as usize;
         }
@@ -143,7 +133,7 @@ impl Menu {
     /// Drill into the selected group, or return the full path if it is a leaf.
     pub fn activate(&mut self, filter: &str) -> Option<Vec<&'static str>> {
         let (label, has_children) = {
-            let item = *self.items(filter).get(self.selected)?;
+            let item = *self.filter_items_at_path(filter).get(self.selected)?;
             (item.label, item.has_children())
         };
         self.path.push(label);

@@ -1,6 +1,8 @@
 mod constants;
 mod view;
 
+pub use constants::KEYS_HELP;
+
 use anyhow::Result;
 use ratatui::{
     DefaultTerminal,
