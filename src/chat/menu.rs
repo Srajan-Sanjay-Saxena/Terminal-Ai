@@ -4,13 +4,24 @@ pub use item::{Action, MenuItem};
 
 /// The full command tree shown after typing `/`.
 fn build_tree() -> Vec<MenuItem> {
+    use crate::ui::theme::Theme;
     use item::Action::*;
     vec![
         MenuItem::group(
             "Settings",
             "Configure Terminal-AI",
             vec![
-                MenuItem::leaf("Theme", "Change colors", NotImplemented),
+                MenuItem::group(
+                    "Theme",
+                    "Change colors",
+                    vec![
+                        MenuItem::leaf("Default", "Blue & violet", SetTheme(Theme::DEFAULT)),
+                        MenuItem::leaf("Ocean", "Cool teal", SetTheme(Theme::OCEAN)),
+                        MenuItem::leaf("Forest", "Greens", SetTheme(Theme::FOREST)),
+                        MenuItem::leaf("Sunset", "Warm orange", SetTheme(Theme::SUNSET)),
+                        MenuItem::leaf("Mono", "Grayscale", SetTheme(Theme::MONO)),
+                    ],
+                ),
                 MenuItem::leaf(
                     "Permissions",
                     "Control what the agent may do",

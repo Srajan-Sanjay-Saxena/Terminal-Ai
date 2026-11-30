@@ -1,3 +1,5 @@
+use crate::ui::theme::Theme;
+
 /// What happens when a leaf menu item is selected.
 ///
 /// Every variant must be handled in `App::finalize_menu_selection`, so adding
@@ -8,6 +10,8 @@ pub enum Action {
     ShowHelp,
     /// Set the active model. Holds the display name, e.g. "Claude › Sonnet".
     SetModel(&'static str),
+    /// Switch the color palette.
+    SetTheme(Theme),
     /// A leaf that has no behavior wired up yet.
     NotImplemented,
 }

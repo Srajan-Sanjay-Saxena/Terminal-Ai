@@ -7,6 +7,7 @@ use ratatui::{
     crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
 };
 
+use crate::ui::theme::Theme;
 use crate::welcome::KEYS_HELP;
 use menu::{Action, Menu};
 
@@ -26,6 +27,7 @@ struct App {
     menu: Menu,
     /// Model picked through the `/` menu, e.g. "Claude › Sonnet".
     model: Option<String>,
+    theme: Theme,
     should_quit: bool,
 }
 
@@ -36,6 +38,7 @@ impl App {
             messages: vec![],
             menu: Menu::new(),
             model: None,
+            theme: Theme::default(),
             should_quit: false,
         }
     }
@@ -109,6 +112,10 @@ impl App {
             Action::SetModel(model) => {
                 self.model = Some(model.to_string());
                 format!("✔ Model set to {model}")
+            }
+            Action::SetTheme(theme) => {
+                self.theme = theme;
+                format!("✔ Theme set to {}", theme.name)
             }
             Action::NotImplemented => "Not implemented yet.".to_string(),
         };
