@@ -23,6 +23,6 @@ pub const BORDER_COLOR: Color = Color::Rgb(120, 140, 255);
 /// Key bindings, shown at the end of `/help`. Keep in sync with `App::on_key` in chat.rs.
 pub const KEYS_HELP: &str = "\
 Keys
-  Chat   Enter send · / open commands · Ctrl+C quit
+  Chat   Enter send · / open commands · Ctrl+L redraw · Ctrl+C quit
   Menu   type to filter · ↑↓ move · Enter/Tab/→ open or select
          ←/Backspace back · Esc close";

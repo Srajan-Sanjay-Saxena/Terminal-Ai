@@ -8,6 +8,7 @@ use ratatui::{
 
 use super::{App, Sender};
 use crate::ui::{gradient::gradient_line, theme::Theme};
+use crate::welcome::KEYS_HELP;
 
 const MAX_MENU_ROWS: usize = 8;
 const PROMPT: &str = "› ";
@@ -22,6 +23,18 @@ pub fn draw(frame: &mut Frame, app: &App) {
         Block::new().style(Style::new().bg(theme.bg).fg(theme.fg)),
         frame.area(),
     );
+
+    // Help opens as a separate page over the chat.
+    if app.help_open {
+        draw_help(
+            frame,
+            frame.area(),
+            theme,
+            &app.menu.commands_overview(),
+            app.help_scroll,
+        );
+        return;
+    }
 
     // The slash menu is open whenever the input starts with `/`.
     let menu_open = app.input.starts_with('/');
@@ -147,14 +160,6 @@ pub fn draw(frame: &mut Frame, app: &App) {
     );
 }
 
-/// Read the RGB components out of a `Color::Rgb`. Falls back to white.
-fn rgb(color: Color) -> (u8, u8, u8) {
-    match color {
-        Color::Rgb(r, g, b) => (r, g, b),
-        _ => (255, 255, 255),
-    }
-}
-
 /// The landing panel shown when the chat has no messages yet: a gradient
 /// title, a tagline, and a short guide to the commands.
 fn draw_empty_state(frame: &mut Frame, area: Rect, theme: &Theme) {
@@ -217,5 +222,54 @@ fn draw_empty_state(frame: &mut Frame, area: Rect, theme: &Theme) {
     frame.render_widget(
         Paragraph::new(footer).alignment(Alignment::Center),
         footer_area,
+    );
+}
+
+/// Read the RGB components out of a `Color::Rgb`. Falls back to white.
+fn rgb(color: Color) -> (u8, u8, u8) {
+    match color {
+        Color::Rgb(r, g, b) => (r, g, b),
+        _ => (255, 255, 255),
+    }
+}
+
+/// Full-screen help page: the command tree and key bindings, scrollable.
+/// Closed with q or Esc (handled in `App::on_help_key`).
+fn draw_help(frame: &mut Frame, area: Rect, theme: &Theme, overview: &str, scroll: u16) {
+    let heading = Style::new().fg(theme.accent).add_modifier(Modifier::BOLD);
+
+    let mut lines: Vec<Line> = vec![Line::from("Commands").style(heading), Line::raw("")];
+    lines.extend(
+        overview
+            .lines()
+            .map(|l| Line::from(l.to_string()).fg(theme.fg)),
+    );
+    lines.push(Line::raw(""));
+    for l in KEYS_HELP.lines() {
+        let style = if l == "Keys" {
+            heading
+        } else {
+            Style::new().fg(theme.fg)
+        };
+        lines.push(Line::from(l.to_string()).style(style));
+    }
+
+    // Clamp the scroll so you cannot page past the end.
+    let inner_height = area.height.saturating_sub(2); // minus top/bottom border
+    let max_scroll = (lines.len() as u16).saturating_sub(inner_height);
+    let scroll = scroll.min(max_scroll);
+
+    let block = Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(theme.accent))
+        .title(" Help ")
+        .title_bottom(" ↑↓ scroll · q/Esc close ");
+
+    frame.render_widget(
+        Paragraph::new(lines)
+            .block(block)
+            .wrap(Wrap { trim: false })
+            .scroll((scroll, 0)),
+        area,
     );
 }
