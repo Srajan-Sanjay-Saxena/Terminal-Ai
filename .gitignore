@@ -3,6 +3,20 @@
 **/*.rs.bk
 *.pdb
 
+# Node / TypeScript (service/)
+node_modules/
+dist/
+*.tsbuildinfo
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.eslintcache
+coverage/
+.cache/
+
 # Cargo: keep Cargo.lock (this is a binary crate)
 # Cargo.lock
 
