@@ -2,6 +2,16 @@ mod item;
 
 pub use item::{Action, MenuItem};
 
+/// The result of activating the highlighted menu item.
+pub enum Activation {
+    /// Moved into a sub-menu (a group).
+    Entered,
+    /// A leaf was selected; run this action.
+    Chosen(Action),
+    /// Nothing to activate (the filtered list was empty).
+    Empty,
+}
+
 /// The full command tree shown after typing `/`.
 fn build_tree() -> Vec<MenuItem> {
     use crate::ui::theme::Theme;
@@ -127,11 +137,6 @@ impl Menu {
         out
     }
 
-    pub fn is_drilled(&self) -> bool {
-        !self.path.is_empty()
-    }
-
-    /// "Commands" at the top level, otherwise e.g. "Models › Claude".
     pub fn get_menu_title(&self) -> String {
         if self.path.is_empty() {
             "Commands".into()
@@ -150,12 +155,13 @@ impl Menu {
         items
     }
 
-    /// Items at the current level. `filter` only applies at the top level.
+    /// Children of the current level whose label contains `filter`
+    /// (case-insensitive). Filtering applies at every level.
     pub fn filter_items_at_path(&self, filter: &str) -> Vec<&MenuItem> {
         let filter = filter.to_lowercase();
         self.items_at_path()
             .iter()
-            .filter(|i| self.is_drilled() || i.label.to_lowercase().contains(&filter))
+            .filter(|i| i.label.to_lowercase().contains(&filter))
             .collect()
     }
 
@@ -166,16 +172,18 @@ impl Menu {
         }
     }
 
-    /// Open the selected item. A group returns `None` (menu stays open on its
-    /// children); a leaf returns its `Action` to run.
-    pub fn activate(&mut self, filter: &str) -> Option<Action> {
-        let (label, action) = {
-            let item = *self.filter_items_at_path(filter).get(self.selected)?;
-            (item.label, item.action.clone())
+    /// Open the highlighted item (from the filtered list).
+    pub fn activate(&mut self, filter: &str) -> Activation {
+        let (label, action) = match self.filter_items_at_path(filter).get(self.selected) {
+            Some(item) => (item.label, item.action.clone()),
+            None => return Activation::Empty,
         };
         self.path.push(label);
         self.selected = 0;
-        action
+        match action {
+            Some(action) => Activation::Chosen(action),
+            None => Activation::Entered,
+        }
     }
 
     /// Go up one level. Returns false if already at the top.

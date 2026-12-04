@@ -8,7 +8,7 @@ use ratatui::{
 };
 
 use crate::ui::theme::Theme;
-use menu::{Action, Menu};
+use menu::{Action, Activation, Menu};
 
 enum Sender {
     User,
@@ -52,9 +52,15 @@ impl App {
         }
     }
 
-    /// Text typed after the `/`, used to filter the top-level menu.
+    /// Text typed after the `/`, used to filter the current menu level.
     fn filter(&self) -> String {
         self.input.strip_prefix('/').unwrap_or("").to_string()
+    }
+
+    /// Reset the filter to empty (just `/`) when the menu level changes.
+    fn clear_filter(&mut self) {
+        self.input = "/".to_string();
+        self.menu.selected = 0;
     }
 
     fn on_key(&mut self, key: KeyEvent) {
@@ -76,25 +82,39 @@ impl App {
             (true, KeyCode::Up) => self.menu.move_selection(-1, &filter),
             (true, KeyCode::Down) => self.menu.move_selection(1, &filter),
             (true, KeyCode::Enter | KeyCode::Tab | KeyCode::Right) => {
-                if let Some(action) = self.menu.activate(&filter) {
-                    self.finalize_menu_selection(action);
+                match self.menu.activate(&filter) {
+                    Activation::Chosen(action) => self.finalize_menu_selection(action),
+                    // Entered a sub-menu: start filtering its children fresh.
+                    Activation::Entered => self.clear_filter(),
+                    Activation::Empty => {}
                 }
             }
             (true, KeyCode::Left) => {
-                self.menu.back();
+                if self.menu.back() {
+                    self.clear_filter();
+                }
             }
             (true, KeyCode::Esc) => {
-                if !self.menu.back() {
+                if self.menu.back() {
+                    self.clear_filter();
+                } else {
                     self.input.clear();
                 }
             }
             (true, KeyCode::Backspace) => {
-                if !self.menu.back() {
+                if !self.filter().is_empty() {
+                    // Delete a character of the current level's filter.
                     self.input.pop();
                     self.menu.selected = 0;
+                } else if self.menu.back() {
+                    // Filter already empty: go up a level.
+                    self.clear_filter();
+                } else {
+                    // At the top with an empty filter: delete the `/` to close.
+                    self.input.pop();
                 }
             }
-            (true, KeyCode::Char(c)) if !self.menu.is_drilled() => {
+            (true, KeyCode::Char(c)) => {
                 self.input.push(c);
                 self.menu.selected = 0;
             }
